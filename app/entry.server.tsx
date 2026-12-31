@@ -1,32 +1,33 @@
-import { asyncContext } from 'remix/middleware/async-context'
-import { formData } from 'remix/middleware/form-data'
-import { render } from 'remix/middleware/render'
-import { createRouter, type MiddlewareContext } from 'remix/router'
+import { assets, scriptEntry, stylesheetHref, stylesheets } from '#app/assets.ts'
+import { loadCards } from '#app/data.ts'
+import { createAppRouter } from '#app/router.ts'
 
-import controller, { sentenceController } from '#app/actions/controller.tsx'
-import { assets } from '#app/assets.ts'
-import { routes } from '#app/routes.ts'
-
-// Static files (public/ + client build) are served by Cloudflare's asset
-// layer before the Worker runs, so no staticFiles() middleware here.
-type AppContext = MiddlewareContext<
-  [ReturnType<typeof formData>, ReturnType<typeof render>]
->
-
-declare module 'remix/router' {
-  interface RouterTypes {
-    context: AppContext
-  }
-}
-
-export let router = createRouter<AppContext>({
-  middleware: [formData(), asyncContext(), render({ assets })],
+// Production wiring only: Pitlane asset resolver + live catalog.
+// Static files (public/ + client build) are served by Cloudflare's
+// asset layer before the Worker runs, so no staticFiles() here.
+let router = createAppRouter({
+  assets,
+  documentAssets: { scriptEntry, stylesheetHref, stylesheets },
+  loadCards,
 })
 
-router.map(routes.sentence, sentenceController)
-router.map(routes, controller)
-
-export default router
+// Server boundary (guide 12): uncaught action/middleware/render
+// errors become a generic 500; details go to the log, not the page.
+// An aborted request is cancellation, not a server failure.
+export default {
+  async fetch(request: Request): Promise<Response> {
+    try {
+      return await router.fetch(request)
+    } catch (error) {
+      if (request.signal.aborted) throw error
+      console.error('Unhandled error:', error)
+      return new Response('Internal Server Error', {
+        status: 500,
+        headers: { 'cache-control': 'no-store', 'content-type': 'text/plain; charset=utf-8' },
+      })
+    }
+  },
+}
 
 if (import.meta.hot) {
   import.meta.hot.accept()

@@ -1,18 +1,24 @@
 import type { Handle, RemixNode } from 'remix/component'
 import { ImportMap } from 'remix/component/server'
 
-import { scriptEntry, stylesheetHref, stylesheets } from '#app/assets.ts'
+import type { DocumentAssets } from '#app/context.ts'
 
 export interface DocumentProps {
   children?: RemixNode
   title?: string
   lang?: string
   description?: string
+  // Resolved by the action per request (guide 04/11), not imported
+  // here: the document stays a pure shell and tests can stub assets.
+  assets: DocumentAssets
+  nonce?: string
 }
 
 export function Document(handle: Handle<DocumentProps>) {
   return () => {
-    let { children, title = '一句話做遊戲｜焗米', lang = 'zh-Hant', description } = handle.props
+    let { children, title = '一句話做遊戲｜焗米', lang = 'zh-Hant', description, assets, nonce } =
+      handle.props
+    let { scriptEntry, stylesheetHref, stylesheets } = assets
     return (
       <html lang={lang}>
         <head>
@@ -33,7 +39,7 @@ export function Document(handle: Handle<DocumentProps>) {
           {scriptEntry.preloads.map((href) => (
             <link key={href} rel="modulepreload" href={href} />
           ))}
-          <script type="module" src={scriptEntry.href}></script>
+          <script type="module" src={scriptEntry.href} nonce={nonce}></script>
         </head>
         <body>{children}</body>
       </html>

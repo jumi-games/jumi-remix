@@ -20,21 +20,27 @@ let cache: { at: number; cards: Card[] } | null = null
 // Clone, not fork: cards come from the main site's catalog.json at
 // request time (5 min cache), so A and B always show the same works.
 // The bundled snapshot is only a fallback if the main site is down.
-export async function loadCards(): Promise<Card[]> {
+export async function loadCards(signal?: AbortSignal): Promise<Card[]> {
   if (cache && Date.now() - cache.at < 5 * 60_000) return cache.cards
   try {
+    // Propagate client aborts downstream (guides 12/15), bounded by
+    // our own timeout so a hung main site cannot hang the shell.
+    let timeout = AbortSignal.timeout(2500)
     let res = await fetch(`${MAIN}/catalog.json`, {
-      signal: AbortSignal.timeout(2500),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       headers: { 'user-agent': 'jumi-remix-ab' },
     })
     if (!res.ok) throw new Error(String(res.status))
-    let data: any = await res.json()
+    let data = (await res.json()) as { games?: unknown; works?: unknown; home_order?: unknown }
     let by = new Map<string, Card>()
-    for (let g of data.games ?? []) if (g.card) by.set('game:' + g.slug, g.card)
-    for (let w of data.works ?? []) if (w.card) by.set('work:' + w.id, w.card)
-    let cards = (data.home_order ?? [])
-      .map((k: string) => by.get(k))
-      .filter(Boolean) as Card[]
+    let games = Array.isArray(data.games) ? data.games : []
+    let works = Array.isArray(data.works) ? data.works : []
+    let order = Array.isArray(data.home_order) ? data.home_order : []
+    for (let g of games) if (g?.card && g?.slug) by.set('game:' + g.slug, g.card)
+    for (let w of works) if (w?.card && w?.id) by.set('work:' + w.id, w.card)
+    let cards = order
+      .map((k: unknown) => (typeof k === 'string' ? by.get(k) : undefined))
+      .filter((c): c is Card => Boolean(c))
     if (cards.length < 50) throw new Error('catalog too small')
     cache = { at: Date.now(), cards }
     return cards

@@ -23,14 +23,20 @@ npm run typecheck
   `pitlane/vite-plugin-remix` + `cloudflare()` from
   `@cloudflare/vite-plugin` (Cloudflare's Remix 3 guide composition).
 - `cloudflare.config.ts` — worker name/entrypoint for the `cf` CLI.
-- `app/entry.server.tsx` — builds the router, default-exports it.
-  Middleware: `formData()` → `asyncContext()` → `render({ assets })`.
-  Static files are served by Cloudflare's asset layer, not middleware.
+- `app/router.ts` — `createAppRouter(options)` factory: security
+  headers → `cop()` → `csp()` (nonce) → deps → `render({ assets,
+  onError })`. Tests wire stub deps; `app/entry.server.tsx` is the
+  only production wiring and the 500/abort boundary. Static files
+  are served by Cloudflare's asset layer, not middleware.
+- `app/context.ts` — injected deps (document assets, catalog loader)
+  via `depsKey`; controllers never import the asset manifest.
 - `app/entry.browser.ts` — `run({ loadModule })` hydrates islands.
 - `app/assets.ts` — Pitlane asset resolver; server-side only.
 - `app/routes.ts` — URL contract (`form()` for POST endpoints).
-- `app/actions/controller.tsx` — controllers; frame requests check
-  `x-remix-target` and return only the region.
+- `app/actions/controller.tsx` — root controller; frame requests
+  check `x-remix-target` and return only the region. Route branches
+  own directories (`app/actions/sentence/` + its schema); only that
+  action carries `formData()` middleware.
 - `app/ui/` — Document (ImportMap first, preloads, entry script),
   pages, and `clientEntry()` islands. Islands must be top-level
   `export let Name = clientEntry(import.meta.url, function Name(...))`

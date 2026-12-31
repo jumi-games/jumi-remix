@@ -54,9 +54,9 @@ export function TopBar(handle: Handle<{ lang: Lang }>) {
         </a>
         <nav mix={css({ marginLeft: 'auto', display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' })}>
           <a href={routes.random.href()} mix={item}>{en ? 'Random game' : '隨機一款'}</a>
-          <a href={routes.leaderboard.href()} mix={item}>{en ? 'Leaderboard' : '排行榜'}</a>
-          <a href={routes.more.href()} mix={item}>{en ? 'More' : '更多'}</a>
-          <a href={en ? routes.home.href() : routes.en.href()} mix={item}>{en ? '中文' : 'EN'}</a>
+          <a href={routes.leaderboard.href()} data-rmx-prefetch="intent" mix={item}>{en ? 'Leaderboard' : '排行榜'}</a>
+          <a href={routes.more.href()} data-rmx-prefetch="intent" mix={item}>{en ? 'More' : '更多'}</a>
+          <a href={en ? routes.home.href() : routes.en.href()} data-rmx-prefetch="intent" mix={item}>{en ? '中文' : 'EN'}</a>
           <ShareButton lang={handle.props.lang} />
         </nav>
       </header>
@@ -158,6 +158,7 @@ export function CatalogRegion(
                 data-rmx-target="catalog"
                 data-rmx-reset-scroll="manual"
                 data-rmx-reset-focus="manual"
+                data-rmx-prefetch="intent"
                 aria-current={selected ? 'true' : undefined}
                 mix={css({
                   display: 'inline-flex',
@@ -237,10 +238,16 @@ const EXAMPLES: Array<[string, string]> = [
 ]
 
 export function HomePage(
-  handle: Handle<{ lang: Lang; featured: Card[]; query: CatalogQuery }>,
+  handle: Handle<{
+    lang: Lang
+    featured: Card[]
+    query: CatalogQuery
+    sentenceValue?: string
+    sentenceError?: string
+  }>,
 ) {
   return () => {
-    let { lang, featured, query } = handle.props
+    let { lang, featured, query, sentenceValue, sentenceError } = handle.props
     let en = lang === 'en'
     return (
       <>
@@ -275,7 +282,7 @@ export function HomePage(
                 : '你出句子，焗米把你變成一關，再丟給朋友比誰厲害。'}
             </p>
             <div mix={css({ maxWidth: '640px' })}>
-              <SentenceForm action={routes.sentence.action.href()} lang={lang} />
+              <SentenceForm action={routes.sentence.action.href()} lang={lang} value={sentenceValue} error={sentenceError} />
               <p mix={css({ display: 'flex', gap: '8px', flexWrap: 'wrap', margin: '8px 0 0' })}>
                 {EXAMPLES.map(([zh, enText]) => {
                   let text = en ? enText : zh

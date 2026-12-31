@@ -14,8 +14,17 @@ const control = css({
 
 export let SentenceForm = clientEntry(
   import.meta.url,
-  function SentenceForm(handle: Handle<{ action: string; lang: 'zh' | 'en' }>) {
+  function SentenceForm(
+    handle: Handle<{ action: string; lang: 'zh' | 'en'; value?: string; error?: string }>,
+  ) {
     let pending = false
+    handle.queueTask(() => {
+      let reset = () => {
+        pending = false
+        handle.update()
+      }
+      window.addEventListener('pageshow', reset, { signal: handle.signal })
+    })
     return () => {
       let en = handle.props.lang === 'en'
       return (
@@ -23,6 +32,9 @@ export let SentenceForm = clientEntry(
           action={handle.props.action}
           method="post"
           data-rmx-document
+          // Success redirects cross-origin to the main site; frame
+          // navigation only follows same-origin, so this form keeps
+          // document navigation and pending feedback on submit.
           mix={[
             on('submit', () => {
               pending = true
@@ -33,9 +45,13 @@ export let SentenceForm = clientEntry(
         >
           <input type="hidden" name="lang" value={handle.props.lang} />
           <input
+            id="sentence-prompt"
             name="prompt"
             required
             maxLength={80}
+            defaultValue={handle.props.value}
+            aria-invalid={handle.props.error ? true : undefined}
+            aria-describedby={handle.props.error ? 'sentence-error' : undefined}
             placeholder={en ? 'e.g. My cat pushed every pudding off the table' : '例：貓在夜市躲拖鞋'}
             aria-label={en ? 'Type one sentence' : '打一句話'}
             mix={[
@@ -73,6 +89,15 @@ export let SentenceForm = clientEntry(
           >
             {pending ? (en ? 'Hatching…' : '孵化中…') : en ? 'Make my level' : '帶這句去孵'}
           </button>
+          {handle.props.error && (
+            <p
+              id="sentence-error"
+              role="alert"
+              mix={css({ flexBasis: '100%', margin: 0, fontWeight: 800, color: '#b3261e' })}
+            >
+              {handle.props.error}
+            </p>
+          )}
         </form>
       )
     }
@@ -89,7 +114,7 @@ export let ShareButton = clientEntry(
         <button
           type="button"
           mix={[
-            on('click', async () => {
+            on('click', async (_event, signal) => {
               let url = location.href
               try {
                 if (navigator.share) await navigator.share({ title: document.title, url })
@@ -97,6 +122,11 @@ export let ShareButton = clientEntry(
                   await navigator.clipboard.writeText(url)
                   label = en ? 'Link copied' : '連結複製好了'
                   handle.update()
+                  setTimeout(() => {
+                    if (signal.aborted) return
+                    label = ''
+                    handle.update()
+                  }, 2000)
                 }
               } catch {
                 /* user dismissed the share sheet */
@@ -126,7 +156,8 @@ export let ConsentBanner = clientEntry(
   import.meta.url,
   function ConsentBanner(handle: Handle<{ lang: 'zh' | 'en' }>) {
     let visible = false
-    handle.queueTask(() => {
+    handle.queueTask((signal) => {
+      if (signal.aborted) return
       if (!localStorage.getItem('jumi-consent')) {
         visible = true
         handle.update()
