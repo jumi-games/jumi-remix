@@ -48,7 +48,7 @@ h2{font-family:"Noto Serif TC",serif;font-size:30px;margin:30px 0 6px}
 .card .title{font-weight:900;line-height:1.3}
 .card .desc{color:var(--muted);font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:4px}
 .card .tag{display:inline-block;margin-top:8px;font-size:12px;font-weight:800;color:var(--accent)}
-.marquee{background:var(--ink);color:#fff6e9;padding:8px 0;overflow:hidden;white-space:nowrap;font-weight:800;transform:rotate(-.6deg);margin:18px 0}
+.marquee{background:var(--ink);color:#fff6e9;padding:8px 0;overflow:hidden;white-space:nowrap;font-weight:800;margin:18px 0}
 .marquee span{display:inline-block;animation:slide 28s linear infinite}
 @keyframes slide{to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.marquee span{animation:none}html{scroll-behavior:auto}}
