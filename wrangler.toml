@@ -1,0 +1,9 @@
+name = "jumi-remix"
+main = "worker.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/", "/en", "/leaderboard", "/more", "/health", "/ab"]
