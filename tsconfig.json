@@ -1,19 +1,30 @@
 {
   "compilerOptions": {
-    "strict": true,
-    "lib": ["ES2024", "DOM", "DOM.Iterable"],
-    "types": ["node", "remix/assets/types/hmr"],
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "target": "ESNext",
     "allowImportingTsExtensions": true,
-    "rewriteRelativeImportExtensions": true,
-    "verbatimModuleSyntax": true,
+    "esModuleInterop": true,
     "isolatedModules": true,
-    "skipLibCheck": true,
     "jsx": "react-jsx",
     "jsxImportSource": "remix/component",
-    "noEmit": true
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "ESNext",
+    "types": [
+      "@types/node",
+      "vite/client"
+    ],
+    "verbatimModuleSyntax": true
   },
-  "exclude": ["dist"]
+  "exclude": [
+    ".cloudflare/output",
+    "dist",
+    "node_modules"
+  ],
+  "include": [
+    ".cloudflare/types/index.d.ts",
+    "**/*.ts",
+    "**/*.tsx"
+  ]
 }

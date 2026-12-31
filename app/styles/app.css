@@ -1,0 +1,64 @@
+/* Design tokens: single source, cloned from main site DESIGN-SYSTEM.md.
+   安靜的房間，吵的攤位。橘是唯一電壓，貓是唯一主角。
+   Control geometry is unified: 48px height, 14px radius, 2px border. */
+@layer tokens, base;
+
+@layer tokens {
+  :root {
+    --jumi-paper: #fff6e9;
+    --jumi-surface: #fffdf7;
+    --jumi-ink: #3a2415;
+    --jumi-muted: #7a5c44;
+    --jumi-accent: #f07818;
+    --jumi-line: #e8d5bd;
+    --jumi-control-h: 48px;
+    --jumi-r-control: 14px;
+    --jumi-control-font: 1rem;
+    --jumi-radius: 18px;
+    --jumi-ease: cubic-bezier(0.23, 1, 0.32, 1);
+    --jumi-ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --jumi-ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+    --jumi-dur-select: 240ms;
+    --jumi-press-in: 60ms;
+    --jumi-press-out: 350ms;
+  }
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    margin: 0;
+    overflow-x: hidden;
+    background: var(--jumi-paper);
+    color: var(--jumi-ink);
+    font-family: "Noto Sans TC", system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.55;
+  }
+  a {
+    color: inherit;
+  }
+  /* Selects keep geometry here: array mixin typing on <select> is broken
+     upstream, so the island passes only on() and this class styles it. */
+  .jumi-select {
+    height: var(--jumi-control-h);
+    border-radius: var(--jumi-r-control);
+    border: 2px solid var(--jumi-ink);
+    font-size: var(--jumi-control-font);
+    font-family: inherit;
+    padding: 0 12px;
+    background: var(--jumi-surface);
+    color: var(--jumi-ink);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
