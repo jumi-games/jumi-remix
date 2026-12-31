@@ -52,7 +52,7 @@ describe('router', () => {
     let nonce = csp.match(/'nonce-([^']+)'/)?.[1]
     assert.ok(nonce, 'CSP carries a nonce')
     let html = await response.text()
-    assert.match(html, new RegExp(`<script type="module" src="/entry.js" nonce="${nonce}"`))
+    assert.ok(html.includes(`<script type="module" src="/entry.js" nonce="${nonce}"`))
     assert.match(html, /一句話做遊戲/)
   })
 
