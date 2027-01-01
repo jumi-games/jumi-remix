@@ -40,7 +40,7 @@ export let SentenceForm = clientEntry(
               pending = true
               handle.update()
             }),
-            css({ display: 'flex', gap: '10px', flexWrap: 'wrap', margin: '14px 0 6px' }),
+            css({ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '10px', margin: '14px 0 6px' }),
           ]}
         >
           <input type="hidden" name="lang" value={handle.props.lang} />
@@ -57,7 +57,7 @@ export let SentenceForm = clientEntry(
             mix={[
               control,
               css({
-                flex: '1 1 260px',
+                minWidth: 0,
                 padding: '0 16px',
                 background: 'var(--jumi-surface)',
                 color: 'var(--jumi-ink)',
@@ -70,7 +70,7 @@ export let SentenceForm = clientEntry(
             mix={[
               control,
               css({
-                padding: '0 24px',
+                padding: '0 18px', whiteSpace: 'nowrap',
                 background: 'var(--jumi-accent)',
                 color: '#fff',
                 fontWeight: 900,

@@ -305,6 +305,25 @@ export function HomePage(
                     : '你出句子，焗米把你變成一關，再丟給朋友比誰厲害。'}
                 </p>
               </div>
+              <div mix={css({ position: 'relative', justifySelf: 'end', width: '100%' })}>
+                <span
+                  mix={css({
+                    position: 'absolute',
+                    left: '-14px',
+                    top: '-8px',
+                    zIndex: 1,
+                    background: 'var(--jumi-surface)',
+                    border: '2px solid var(--jumi-ink)',
+                    borderRadius: '999px',
+                    padding: '3px 10px',
+                    fontWeight: 900,
+                    fontSize: '.86rem',
+                    transform: 'rotate(-4deg)',
+                    whiteSpace: 'nowrap',
+                  })}
+                >
+                  {en ? 'Throw me a sentence' : '丟一句給我'}
+                </span>
               <img
                 src="/jumi.webp"
                 alt={en ? 'Jumi the cat' : '焗米'}
@@ -319,9 +338,9 @@ export function HomePage(
                   boxShadow: '6px 6px 0 var(--jumi-accent)',
                   objectFit: 'cover',
                   objectPosition: '50% 22%',
-                  justifySelf: 'end',
                 })}
               />
+              </div>
             </div>
             <div mix={css({ maxWidth: '640px' })}>
               <SentenceForm action={routes.sentence.action.href()} lang={lang} value={sentenceValue} error={sentenceError} />
@@ -367,8 +386,8 @@ export function HomePage(
             })}
           >
             {en
-              ? 'SEVEN WAYS TO PLAY · HERD · CHAIN · DEDUCE · REMEMBER · BANK · WIND · CHARGE · '
-              : '七種玩法 · 趕貓 · 連鎖 · 抓小偷 · 背信 · 麵包蛇 · 躲煙 · 充電 · 趕貓 · 連鎖 · 抓小偷 · '}
+              ? 'EIGHT WAYS TO PLAY · HERD · CHAIN · DEDUCE · REMEMBER · BANK · WIND · CHARGE · SCOOP · '
+              : '八種玩法 · 趕貓 · 連鎖 · 抓小偷 · 背信 · 麵包蛇 · 躲煙 · 充電 · 撈衣 · 趕貓 · 連鎖 · '}
           </div>
 
           <section aria-label={en ? 'Play now' : '現在就玩'}>
