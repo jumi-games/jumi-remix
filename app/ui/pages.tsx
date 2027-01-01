@@ -15,7 +15,7 @@ import { CatalogToolbar, ConsentBanner, SentenceForm, ShareButton } from '#app/u
 
 export type Lang = 'zh' | 'en'
 
-const wrap = css({ maxWidth: '1120px', margin: '0 auto', padding: '0 18px 72px' })
+const wrap = css({ maxWidth: '1120px', margin: '0 auto', padding: '0 18px 72px', overflowX: 'clip' })
 const serif = css({ fontFamily: '"Noto Serif TC", "Songti TC", serif' })
 
 export function Awning() {
@@ -47,9 +47,9 @@ export function TopBar(handle: Handle<{ lang: Lang }>) {
         mix={css({
           display: 'flex',
           alignItems: 'center',
-          gap: '18px',
+          gap: '10px 14px',
           flexWrap: 'wrap',
-          padding: '16px 0 6px',
+          padding: '14px 0 4px',
         })}
       >
         <a
@@ -60,7 +60,7 @@ export function TopBar(handle: Handle<{ lang: Lang }>) {
           <img src="/jumi.webp" alt={en ? 'Jumi the cat' : '焗米'} width={44} height={44} mix={css({ borderRadius: '50%', border: '2px solid var(--jumi-ink)', objectFit: 'cover' })} />
           <strong mix={[serif, css({ fontSize: '1.25rem' })]}>{en ? 'Jumi Games' : '焗米遊戲'}</strong>
         </a>
-        <nav mix={css({ marginLeft: 'auto', display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' })}>
+        <nav mix={css({ marginLeft: 'auto', display: 'flex', gap: '4px 14px', flexWrap: 'wrap', alignItems: 'center', fontSize: '.98rem' })}>
           <a href={routes.random.href()} mix={item}>{en ? 'Random game' : '隨機一款'}</a>
           <a href={routes.leaderboard.index.href()} data-rmx-prefetch="intent" mix={item}>{en ? 'Leaderboard' : '排行榜'}</a>
           <a href={routes.more.href()} data-rmx-prefetch="intent" mix={item}>{en ? 'More' : '更多'}</a>
@@ -278,33 +278,51 @@ export function HomePage(
         <Awning />
         <div mix={wrap}>
           <TopBar lang={lang} />
-          <section mix={css({ position: 'relative', padding: '18px 0 8px', overflow: 'hidden' })}>
-            <img
-              src="/jumi.webp"
-              alt=""
-              width={260}
-              height={260}
+          <section mix={css({ padding: '14px 0 8px' })}>
+            <div
               mix={css({
-                position: 'absolute',
-                right: '-30px',
-                top: '0',
-                width: 'min(38vw, 260px)',
-                aspectRatio: '1',
-                height: 'auto',
-                borderRadius: '50%',
-                border: '3px solid var(--jumi-ink)',
-                boxShadow: '6px 6px 0 var(--jumi-accent)',
-                objectFit: 'cover',
+                display: 'grid',
+                gridTemplateColumns: 'minmax(0, 1fr) min(34vw, 240px)',
+                gap: '14px',
+                alignItems: 'center',
               })}
-            />
-            <h1 mix={[serif, css({ fontSize: 'clamp(2.6rem, 9vw, 4.6rem)', lineHeight: 1.05, margin: '10px 0 8px', maxWidth: '10ch' })]}>
-              {en ? 'One sentence becomes a game.' : '一句話做遊戲'}
-            </h1>
-            <p mix={css({ fontSize: '1.15rem', fontWeight: 700, margin: '0 0 4px', maxWidth: '34ch' })}>
-              {en
-                ? 'Type a sentence. Jumi hatches it into a level, then you dare a friend to beat it.'
-                : '你出句子，焗米把你變成一關，再丟給朋友比誰厲害。'}
-            </p>
+            >
+              <div>
+                <h1 mix={[serif, css({ fontSize: 'clamp(2.35rem, 10.5vw, 4.6rem)', lineHeight: 1.08, margin: '6px 0 10px', letterSpacing: '.01em' })]}>
+                  {en ? (
+                    'One sentence becomes a game.'
+                  ) : (
+                    <>
+                      一句話
+                      <br />
+                      做遊戲
+                    </>
+                  )}
+                </h1>
+                <p mix={css({ fontSize: '1.08rem', fontWeight: 700, margin: 0, lineHeight: 1.55 })}>
+                  {en
+                    ? 'Type a sentence. Jumi hatches it into a level, then you dare a friend to beat it.'
+                    : '你出句子，焗米把你變成一關，再丟給朋友比誰厲害。'}
+                </p>
+              </div>
+              <img
+                src="/jumi.webp"
+                alt={en ? 'Jumi the cat' : '焗米'}
+                width={260}
+                height={260}
+                mix={css({
+                  width: '100%',
+                  aspectRatio: '1',
+                  height: 'auto',
+                  borderRadius: '50%',
+                  border: '3px solid var(--jumi-ink)',
+                  boxShadow: '6px 6px 0 var(--jumi-accent)',
+                  objectFit: 'cover',
+                  objectPosition: '50% 22%',
+                  justifySelf: 'end',
+                })}
+              />
+            </div>
             <div mix={css({ maxWidth: '640px' })}>
               <SentenceForm action={routes.sentence.action.href()} lang={lang} value={sentenceValue} error={sentenceError} />
               <p mix={css({ display: 'flex', gap: '8px', flexWrap: 'wrap', margin: '8px 0 0' })}>
