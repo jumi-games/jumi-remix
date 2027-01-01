@@ -57,7 +57,7 @@ export function TopBar(handle: Handle<{ lang: Lang }>) {
           data-rmx-prefetch="intent"
           mix={css({ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none' })}
         >
-          <img src="/jumi.webp" alt={en ? 'Jumi the cat' : '焗米'} width={44} height={44} mix={css({ borderRadius: '50%', border: '2px solid var(--jumi-ink)', objectFit: 'cover' })} />
+          <img src="/jumi.webp" alt={en ? 'Jumi the cat' : '焗米'} width={44} height={44} mix={css({ borderRadius: '50%', border: '2px solid var(--jumi-ink)', objectFit: 'cover', objectPosition: '50% 6%' })} />
           <strong mix={[serif, css({ fontSize: '1.25rem' })]}>{en ? 'Jumi Games' : '焗米遊戲'}</strong>
         </a>
         <nav mix={css({ marginLeft: 'auto', display: 'flex', gap: '4px 14px', flexWrap: 'wrap', alignItems: 'center', fontSize: '.98rem' })}>
@@ -282,7 +282,7 @@ export function HomePage(
             <div
               mix={css({
                 display: 'grid',
-                gridTemplateColumns: 'minmax(0, 1fr) min(34vw, 240px)',
+                gridTemplateColumns: 'minmax(0, 1fr) min(31vw, 190px)',
                 gap: '14px',
                 alignItems: 'center',
               })}
@@ -327,17 +327,17 @@ export function HomePage(
               <img
                 src="/jumi.webp"
                 alt={en ? 'Jumi the cat' : '焗米'}
-                width={260}
-                height={260}
+                width={208}
+                height={366}
                 mix={css({
                   width: '100%',
-                  aspectRatio: '1',
                   height: 'auto',
-                  borderRadius: '50%',
+                  borderRadius: '18px',
                   border: '3px solid var(--jumi-ink)',
                   boxShadow: '6px 6px 0 var(--jumi-accent)',
-                  objectFit: 'cover',
-                  objectPosition: '50% 22%',
+                  objectFit: 'contain',
+                  transform: 'rotate(2deg)',
+                  background: 'var(--jumi-surface)',
                 })}
               />
               </div>
