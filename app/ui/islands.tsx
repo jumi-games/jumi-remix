@@ -106,15 +106,19 @@ export let SentenceForm = clientEntry(
 
 export let ShareButton = clientEntry(
   import.meta.url,
-  function ShareButton(handle: Handle<{ lang: 'zh' | 'en' }>) {
+  function ShareButton(handle: Handle<{ lang: 'zh' | 'en'; shareHref: string }>) {
     let label = ''
     return () => {
       let en = handle.props.lang === 'en'
       return (
-        <button
-          type="button"
+        // Real link first (progressive enhancement): with no JS this
+        // shares via LINE; hydrated, the click is intercepted for the
+        // native share sheet / clipboard instead.
+        <a
+          href={handle.props.shareHref}
           mix={[
-            on('click', async (_event, signal) => {
+            on('click', async (event, signal) => {
+              event.preventDefault()
               let url = location.href
               try {
                 if (navigator.share) await navigator.share({ title: document.title, url })
@@ -134,10 +138,13 @@ export let ShareButton = clientEntry(
             }),
             control,
             css({
+              display: 'inline-flex',
+              alignItems: 'center',
               padding: '0 18px',
               background: 'var(--jumi-surface)',
               color: 'var(--jumi-ink)',
               fontWeight: 800,
+              textDecoration: 'none',
               cursor: 'pointer',
               boxShadow: '3px 3px 0 var(--jumi-ink)',
               transition: 'transform var(--jumi-press-out) var(--jumi-ease-pop)',
@@ -146,7 +153,7 @@ export let ShareButton = clientEntry(
           ]}
         >
           {label || (en ? 'Share' : '分享')}
-        </button>
+        </a>
       )
     }
   },

@@ -1,11 +1,13 @@
 import { cop } from 'remix/middleware/cop'
 import { csp } from 'remix/middleware/csp'
 import { render } from 'remix/middleware/render'
-import { createRouter, type Middleware, type MiddlewareContext } from 'remix/router'
+import { createRouter, type Middleware } from 'remix/router'
 
 import controller from '#app/actions/controller.tsx'
+import gamesController from '#app/actions/games/controller.tsx'
+import leaderboardController from '#app/actions/leaderboard/controller.tsx'
 import sentenceController from '#app/actions/sentence/controller.tsx'
-import { depsKey, type AppDeps } from '#app/context.ts'
+import { depsMiddleware, type AppDeps } from '#app/context.ts'
 import { MAIN } from '#app/data.ts'
 import { routes } from '#app/routes.ts'
 
@@ -57,10 +59,7 @@ export function createAppRouter(options: AppRouterOptions) {
           }
         },
       }),
-      ((context, next) => {
-        context.set(depsKey, options)
-        return next()
-      }) satisfies Middleware,
+      depsMiddleware(options),
       render({
         assets: options.assets,
         onError: (error) => console.error('Render error:', error),
@@ -68,20 +67,11 @@ export function createAppRouter(options: AppRouterOptions) {
     ],
   })
 
+  // Each nested branch maps its own controller; the root controller
+  // owns only root leaves (guide 02).
   router.map(routes, controller)
+  router.map(routes.games, gamesController)
+  router.map(routes.leaderboard, leaderboardController)
   router.map(routes.sentence, sentenceController)
   return router
-}
-
-export type AppContext = MiddlewareContext<
-  [ReturnType<typeof csp>, ReturnType<typeof render>]
->
-
-// Guide 03: augmentation targets the `remix` module. Declaring it on
-// `remix/router` (the old code) silently did nothing, which is why
-// controllers fell back to `any`.
-declare module 'remix' {
-  interface RouterTypes {
-    context: AppContext
-  }
 }

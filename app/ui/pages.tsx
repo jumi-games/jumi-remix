@@ -1,7 +1,15 @@
 import { Frame, css } from 'remix/component'
 import type { Handle } from 'remix/component'
 
-import { MAIN, cleanTitle, coverUrl, playUrl, type Card } from '#app/data.ts'
+import {
+  MAIN,
+  cleanTitle,
+  coverUrl,
+  playUrl,
+  type Card,
+  type CategoryFilter,
+  type Sort,
+} from '#app/data.ts'
 import { routes } from '#app/routes.ts'
 import { CatalogToolbar, ConsentBanner, SentenceForm, ShareButton } from '#app/ui/islands.tsx'
 
@@ -54,17 +62,17 @@ export function TopBar(handle: Handle<{ lang: Lang }>) {
         </a>
         <nav mix={css({ marginLeft: 'auto', display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'center' })}>
           <a href={routes.random.href()} mix={item}>{en ? 'Random game' : '隨機一款'}</a>
-          <a href={routes.leaderboard.href()} data-rmx-prefetch="intent" mix={item}>{en ? 'Leaderboard' : '排行榜'}</a>
+          <a href={routes.leaderboard.index.href()} data-rmx-prefetch="intent" mix={item}>{en ? 'Leaderboard' : '排行榜'}</a>
           <a href={routes.more.href()} data-rmx-prefetch="intent" mix={item}>{en ? 'More' : '更多'}</a>
           <a href={en ? routes.home.href() : routes.en.href()} data-rmx-prefetch="intent" mix={item}>{en ? '中文' : 'EN'}</a>
-          <ShareButton lang={handle.props.lang} />
+          <ShareButton lang={handle.props.lang} shareHref={`https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(en ? 'https://jumi-remix.catjimmy.workers.dev/en' : 'https://jumi-remix.catjimmy.workers.dev/')}`} />
         </nav>
       </header>
     )
   }
 }
 
-function CardTile(handle: Handle<{ card: Card; big?: boolean }>) {
+export function CardTile(handle: Handle<{ card: Card; big?: boolean }>) {
   return () => {
     let { card, big } = handle.props
     return (
@@ -112,7 +120,7 @@ function CardTile(handle: Handle<{ card: Card; big?: boolean }>) {
   }
 }
 
-const CATS: Array<[string, string, string]> = [
+const CATS: Array<[CategoryFilter, string, string]> = [
   ['all', '全部', 'All'],
   ['game', '遊戲', 'Games'],
   ['player', '玩家投稿', 'Player-made'],
@@ -122,20 +130,21 @@ const CATS: Array<[string, string, string]> = [
 
 export interface CatalogQuery {
   q: string
-  cat: string
-  sort: string
+  cat: CategoryFilter
+  sort: Sort
 }
 
 export function catalogHref(lang: Lang, query: CatalogQuery): string {
   let params = new URLSearchParams({ lang, q: query.q, cat: query.cat, sort: query.sort })
-  return `${routes.catalog.href()}?${params}`
+  return `${routes.games.index.href()}?${params}`
 }
 
-// Public destination stays the home page (shareable, reloadable);
-// data-rmx-src is the smaller frame request.
-export function homeHref(lang: Lang, query: CatalogQuery): string {
-  let params = new URLSearchParams({ q: query.q, cat: query.cat, sort: query.sort })
-  return `${lang === 'en' ? routes.en.href() : routes.home.href()}?${params}`
+// Public destination is the nested category page (shareable,
+// reloadable, works with no JS); data-rmx-src is the smaller frame
+// request that swaps only the catalog region when JS is present.
+export function categoryHref(lang: Lang, cat: CategoryFilter): string {
+  let base = cat === 'all' ? routes.games.index.href() : routes.games.category.href({ cat })
+  return lang === 'en' ? `${base}?lang=en` : base
 }
 
 // The frame region: rendered by /catalog, also usable as a full page.
@@ -153,7 +162,7 @@ export function CatalogRegion(
             return (
               <a
                 key={value}
-                href={homeHref(lang, { ...query, cat: value })}
+                href={categoryHref(lang, value)}
                 data-rmx-src={catalogHref(lang, { ...query, cat: value })}
                 data-rmx-target="catalog"
                 data-rmx-reset-scroll="manual"
@@ -192,7 +201,7 @@ export function CatalogRegion(
             <>
               {' · '}
               <a
-                href={homeHref(lang, { q: '', cat: 'all', sort: query.sort })}
+                href={categoryHref(lang, 'all')}
                 data-rmx-src={catalogHref(lang, { q: '', cat: 'all', sort: query.sort })}
                 data-rmx-target="catalog"
               >
@@ -223,6 +232,22 @@ export function CatalogRegion(
   }
 }
 
+export function FeaturedRegion(handle: Handle<{ cards: Card[] }>) {
+  return () => (
+    <div
+      mix={css({
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+        gap: '18px',
+      })}
+    >
+      {handle.props.cards.map((card) => (
+        <CardTile key={card.href} card={card} big />
+      ))}
+    </div>
+  )
+}
+
 function CatalogFallback(handle: Handle<{ lang: Lang }>) {
   return () => (
     <p mix={css({ color: 'var(--jumi-muted)', fontWeight: 700, padding: '32px 0' })}>
@@ -240,14 +265,13 @@ const EXAMPLES: Array<[string, string]> = [
 export function HomePage(
   handle: Handle<{
     lang: Lang
-    featured: Card[]
     query: CatalogQuery
     sentenceValue?: string
     sentenceError?: string
   }>,
 ) {
   return () => {
-    let { lang, featured, query, sentenceValue, sentenceError } = handle.props
+    let { lang, query, sentenceValue, sentenceError } = handle.props
     let en = lang === 'en'
     return (
       <>
@@ -333,19 +357,21 @@ export function HomePage(
             <h2 mix={[serif, css({ fontSize: '1.9rem', margin: '28px 0 14px' })]}>
               {en ? 'Play now' : '現在就玩'}
             </h2>
-            <div mix={css({ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '18px' })}>
-              {featured.map((card) => (
-                <CardTile key={card.href} card={card} big />
-              ))}
-            </div>
+{/* Streamed Frame: the shell, sentence form, and fallback ship
+                before the catalog loader resolves (guide 06). */}
+            <Frame
+              name="featured"
+              src={`${routes.games.featured.href()}?lang=${lang}`}
+              fallback={<CatalogFallback lang={lang} />}
+            />
           </section>
 
           <h2 mix={[serif, css({ fontSize: '1.9rem', margin: '40px 0 0' })]}>
             {en ? 'All games' : '全部遊戲'}
           </h2>
           <CatalogToolbar
-            action={lang === 'en' ? routes.en.href() : routes.home.href()}
-            src={routes.catalog.href()}
+            action={routes.games.index.href()}
+            src={routes.games.index.href()}
             lang={lang}
             q={query.q}
             cat={query.cat}

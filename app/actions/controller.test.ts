@@ -18,6 +18,9 @@ describe('remix twin site', () => {
     assert.equal(routes.catalog.href(), '/catalog')
     assert.equal(routes.sentence.action.href(), '/sentence')
     assert.equal(routes.sentence.action.method, 'POST')
+    assert.equal(routes.games.index.href(), '/games')
+    assert.equal(routes.games.category.href({ cat: 'comic' }), '/games/category/comic')
+    assert.equal(routes.leaderboard.board.href({ board: 'herd' }), '/leaderboard/herd')
   })
 
   it('search and category filter server-side', () => {

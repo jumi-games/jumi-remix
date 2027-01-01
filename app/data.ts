@@ -16,18 +16,27 @@ export interface Card {
 }
 
 let cache: { at: number; cards: Card[] } | null = null
+let inflight: Promise<Card[]> | null = null
 
 // Clone, not fork: cards come from the main site's catalog.json at
-// request time (5 min cache), so A and B always show the same works.
-// The bundled snapshot is only a fallback if the main site is down.
-export async function loadCards(signal?: AbortSignal): Promise<Card[]> {
-  if (cache && Date.now() - cache.at < 5 * 60_000) return cache.cards
+// request time (5 min fresh cache), so A and B always show the same
+// works. Concurrent loaders share one upstream fetch instead of
+// stampeding it; if revalidation fails, stale cards beat the bundled
+// snapshot, which is only the cold-start fallback. The shared fetch
+// carries only its own timeout: one frame cancelling must not cancel
+// the catalog for every other region waiting on it.
+export function loadCards(_signal?: AbortSignal): Promise<Card[]> {
+  if (cache && Date.now() - cache.at < 5 * 60_000) return Promise.resolve(cache.cards)
+  inflight ??= fetchCards().finally(() => {
+    inflight = null
+  })
+  return inflight
+}
+
+async function fetchCards(): Promise<Card[]> {
   try {
-    // Propagate client aborts downstream (guides 12/15), bounded by
-    // our own timeout so a hung main site cannot hang the shell.
-    let timeout = AbortSignal.timeout(2500)
     let res = await fetch(`${MAIN}/catalog.json`, {
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      signal: AbortSignal.timeout(2500),
       headers: { 'user-agent': 'jumi-remix-ab' },
     })
     if (!res.ok) throw new Error(String(res.status))
@@ -45,13 +54,38 @@ export async function loadCards(signal?: AbortSignal): Promise<Card[]> {
     cache = { at: Date.now(), cards }
     return cards
   } catch {
-    return snapshot as Card[]
+    return cache?.cards ?? (snapshot as Card[])
   }
 }
 
 export type Sort = 'rec' | 'new' | 'hot' | 'rand'
+export type Category = 'game' | 'player' | 'interactive' | 'comic'
+export type CategoryFilter = Category | 'all'
 
-export function filterCards(all: Card[], q: string, cat: string, sort: Sort, randSeed = 0): Card[] {
+export const CATEGORIES: Category[] = ['game', 'player', 'interactive', 'comic']
+const SORTS: Sort[] = ['rec', 'new', 'hot', 'rand']
+
+// Guards, not casts: untrusted query/param strings narrow to the union
+// or fall back / 404 in the loader that owns them.
+export function isCategory(value: string): value is Category {
+  return CATEGORIES.includes(value as Category)
+}
+
+export function isCategoryFilter(value: string): value is CategoryFilter {
+  return value === 'all' || isCategory(value)
+}
+
+export function isSort(value: string): value is Sort {
+  return SORTS.includes(value as Sort)
+}
+
+export function filterCards(
+  all: Card[],
+  q: string,
+  cat: CategoryFilter,
+  sort: Sort,
+  randSeed = 0,
+): Card[] {
   let cards = all.filter(
     (c) =>
       (cat === 'all' || c.cat === cat) &&

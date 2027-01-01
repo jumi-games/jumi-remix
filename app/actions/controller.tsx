@@ -1,83 +1,28 @@
-import { css, type RemixNode } from 'remix/component'
-import { getCspNonce } from 'remix/middleware/csp'
+import { css } from 'remix/component'
 import { redirect } from 'remix/response/redirect'
+import { getCspNonce } from 'remix/middleware/csp'
 import { createController } from 'remix/router'
 
-import { depsKey, type AppDeps } from '#app/context.ts'
-import { MAIN, filterCards, playUrl, type Sort } from '#app/data.ts'
+import { readCatalogQuery, renderCatalog } from '#app/actions/games/controller.tsx'
+import { MAIN, playUrl } from '#app/data.ts'
+import { CACHE, deps, renderPage, type PageContext } from '#app/page-shell.tsx'
 import { routes } from '#app/routes.ts'
-import { Document } from '#app/ui/document.tsx'
-import {
-  CatalogRegion,
-  HomePage,
-  SimplePage,
-  type CatalogQuery,
-  type Lang,
-} from '#app/ui/pages.tsx'
+import { HomePage, SimplePage, type Lang } from '#app/ui/pages.tsx'
 
-const SORTS: Sort[] = ['rec', 'new', 'hot', 'rand']
-
-function readQuery(url: URL): CatalogQuery {
-  let sort = url.searchParams.get('sort') ?? 'rec'
-  return {
-    q: (url.searchParams.get('q') ?? '').trim().slice(0, 80),
-    cat: url.searchParams.get('cat') ?? 'all',
-    sort: SORTS.includes(sort as Sort) ? sort : 'rec',
-  }
-}
-
-// Cache policy by response type (guide 15). No Set-Cookie rides on
-// these responses, so public caching cannot leak a per-visitor value
-// into a shared cache.
-const CACHE = {
-  page: 'public, max-age=60',
-  staticPage: 'public, max-age=300',
-  noStore: 'no-store',
-} as const
-
-// Structural slice of the request context these helpers need, so the
-// sentence action (whose context also carries formData) can call them
-// without pretending every action has every middleware value.
-export interface PageContext {
-  url: URL
-  request: Request
-  render: (node: RemixNode, init?: ResponseInit) => Response
-  get: (key: typeof depsKey) => AppDeps | undefined
-}
-
-function deps(context: PageContext): AppDeps {
-  let value = context.get(depsKey)
-  if (!value) throw new Error('App dependencies were not installed by the router')
-  return value
-}
-
-export function renderPage(
+// Root controller: only the direct leaves of the root route map.
+// /games/* and /leaderboard/* own their loaders in their branches;
+// /sentence owns its form action. renderHome is shared with the
+// sentence action, which re-renders this page on validation failure.
+//
+// The home shell does not await the catalog: featured and catalog are
+// streamed Frames with fallbacks, so first byte carries the sentence
+// form even while the main site's catalog.json is still loading.
+export function renderHome(
   context: PageContext,
-  props: { lang: Lang; title: string },
-  children: RemixNode,
-  init: { status?: number; cacheControl: string },
-): Response {
-  return context.render(
-    <Document
-      lang={props.lang === 'en' ? 'en' : 'zh-Hant'}
-      title={props.title}
-      assets={deps(context).documentAssets}
-      nonce={getCspNonce(context as never)}
-    >
-      {children}
-    </Document>,
-    { status: init.status, headers: { 'cache-control': init.cacheControl } },
-  )
-}
-
-export async function renderHome(
-  context: PageContext,
+  nonce: string | undefined,
   lang: Lang,
   options: { sentenceValue?: string; sentenceError?: string; status?: number } = {},
-): Promise<Response> {
-  let query = readQuery(context.url)
-  let all = await deps(context).loadCards(context.request.signal)
-  let featured = [...all.filter((c) => c.pin), ...all].slice(0, 4)
+): Response {
   return renderPage(
     context,
     {
@@ -86,27 +31,13 @@ export async function renderHome(
     },
     <HomePage
       lang={lang}
-      featured={featured}
-      query={query}
+      query={readCatalogQuery(context.url)}
       sentenceValue={options.sentenceValue}
       sentenceError={options.sentenceError}
     />,
-    { status: options.status, cacheControl: options.status ? CACHE.noStore : CACHE.page },
+    { status: options.status, cacheControl: options.status ? CACHE.noStore : CACHE.page , nonce },
   )
 }
-
-const BOARDS: Array<[string, string]> = [
-  ['趕貓回家', 'a2ui/?mode=herd'],
-  ['罐頭連鎖', 'a2ui/?mode=chain'],
-  ['抓小偷', 'a2ui/?mode=deduce'],
-  ['背信寄郵局', 'a2ui/?mode=remember'],
-  ['烤箱麵包蛇', 'a2ui/?mode=bank'],
-  ['站上風處躲煙', 'a2ui/?mode=wind'],
-  ['停針充電', 'a2ui/?mode=charge'],
-  ['吃罐頭（零貓）', 'games/zero-cat/'],
-  ['一直跑下去', 'games/runner/'],
-  ['貓城', 'city/'],
-]
 
 const list = css({ listStyle: 'none', padding: 0, display: 'grid', gap: '12px', maxWidth: '640px' })
 const row = css({
@@ -125,28 +56,14 @@ const plainLink = css({ textDecoration: 'none', '&:hover': { color: 'var(--jumi-
 
 export default createController(routes, {
   actions: {
-    home: (context) => renderHome(context, 'zh'),
-    en: (context) => renderHome(context, 'en'),
+    home: (context) => renderHome(context, getCspNonce(context), 'zh'),
+    en: (context) => renderHome(context, getCspNonce(context), 'en'),
 
-    async catalog(context) {
+    // Legacy frame URL kept alive for old links; same loader as
+    // routes.games.index, owned by the games branch.
+    catalog(context) {
       let lang: Lang = context.url.searchParams.get('lang') === 'en' ? 'en' : 'zh'
-      let query = readQuery(context.url)
-      let seed = Number(context.url.searchParams.get('seed') ?? 20261231)
-      let all = await deps(context).loadCards(context.request.signal)
-      let cards = filterCards(all, query.q, query.cat, query.sort as Sort, seed)
-      let region = <CatalogRegion lang={lang} cards={cards} query={query} />
-      // Frame reload asks for just the region; direct visits get a page.
-      if (context.headers.get('x-remix-target') === 'catalog') {
-        return context.render(region, { headers: { 'cache-control': CACHE.page } })
-      }
-      return renderPage(
-        context,
-        { lang, title: lang === 'en' ? 'All games | Jumi' : '全部遊戲｜焗米' },
-        <SimplePage lang={lang} title={lang === 'en' ? 'All games' : '全部遊戲'}>
-          {region}
-        </SimplePage>,
-        { cacheControl: CACHE.page },
-      )
+      return renderCatalog(context, getCspNonce(context), readCatalogQuery(context.url), lang)
     },
 
     async random(context) {
@@ -156,34 +73,6 @@ export default createController(routes, {
         status: 302,
         headers: { 'cache-control': CACHE.noStore },
       })
-    },
-
-    leaderboard(context) {
-      return renderPage(
-        context,
-        { lang: 'zh', title: '排行榜｜焗米' },
-        <SimplePage lang="zh" title="排行榜">
-          <p mix={css({ color: 'var(--jumi-muted)', fontWeight: 700 })}>
-            分數在主站結算，這裡是入口。第一名等真人來坐。
-          </p>
-          <ul mix={list}>
-            {BOARDS.map(([name, path]) => (
-              <li key={path} mix={row}>
-                <a
-                  href={`${MAIN}/${path}${path.includes('?') ? '&' : '?'}utm_source=remix-ab&utm_medium=site-b`}
-                  mix={plainLink}
-                >
-                  {name}
-                </a>
-                <a href={`${MAIN}/leaderboard/?utm_source=remix-ab&utm_medium=site-b`} mix={plainLink}>
-                  看榜 →
-                </a>
-              </li>
-            ))}
-          </ul>
-        </SimplePage>,
-        { cacheControl: CACHE.staticPage },
-      )
     },
 
     more(context) {
@@ -212,7 +101,7 @@ export default createController(routes, {
             ))}
           </ul>
         </SimplePage>,
-        { cacheControl: CACHE.staticPage },
+        { cacheControl: CACHE.staticPage, nonce: getCspNonce(context) },
       )
     },
 

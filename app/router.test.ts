@@ -21,7 +21,7 @@ const cards: Card[] = [
   },
 ]
 
-function testRouter() {
+function testRouter(loadCards: () => Promise<Card[]> = async () => cards) {
   return createAppRouter({
     assets: {
       getScriptEntry: async () => ({
@@ -35,7 +35,7 @@ function testRouter() {
       stylesheetHref: '/app.css',
       stylesheets: [],
     },
-    loadCards: async () => cards,
+    loadCards,
   })
 }
 
@@ -46,7 +46,8 @@ describe('router', () => {
     let response = await testRouter().fetch(new Request(new URL(routes.home.href(), origin)))
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('set-cookie'), null)
-    assert.equal(response.headers.get('cache-control'), 'public, max-age=60')
+    assert.match(response.headers.get('cache-control') ?? '', /public, max-age=60/)
+    assert.match(response.headers.get('cache-control') ?? '', /stale-while-revalidate=300/)
     assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
     let csp = response.headers.get('content-security-policy') ?? ''
     let nonce = csp.match(/'nonce-([^']+)'/)?.[1]
@@ -118,5 +119,91 @@ describe('router', () => {
     let deep = await router.fetch(new Request(new URL('/games/zero-cat/', origin)))
     assert.equal(deep.status, 302)
     assert.match(deep.headers.get('location') ?? '', /utm_source=remix-ab/)
+  })
+
+  it('nested games and leaderboard routes own typed params', async () => {
+    let router = testRouter()
+    assert.equal(routes.games.category.href({ cat: 'game' }), '/games/category/game')
+    assert.equal(routes.leaderboard.board.href({ board: 'charge' }), '/leaderboard/charge')
+
+    let category = await router.fetch(
+      new Request(new URL(routes.games.category.href({ cat: 'game' }), origin)),
+    )
+    assert.equal(category.status, 200)
+    assert.match(await category.text(), /貓城/)
+
+    let unknownCategory = await router.fetch(
+      new Request(new URL(routes.games.category.href({ cat: 'nope' }), origin)),
+    )
+    assert.equal(unknownCategory.status, 404)
+
+    let board = await router.fetch(
+      new Request(new URL(routes.leaderboard.board.href({ board: 'charge' }), origin)),
+    )
+    assert.equal(board.status, 200)
+    assert.match(await board.text(), /停針充電/)
+
+    let unknownBoard = await router.fetch(
+      new Request(new URL(routes.leaderboard.board.href({ board: 'nope' }), origin)),
+    )
+    assert.equal(unknownBoard.status, 404)
+  })
+
+  it('catalog responses revalidate with ETag and vary by frame target', async () => {
+    let router = testRouter()
+    let first = await router.fetch(
+      new Request(new URL(routes.games.index.href(), origin), {
+        headers: { 'x-remix-frame': 'true', 'x-remix-target': 'catalog' },
+      }),
+    )
+    let etag = first.headers.get('etag')
+    assert.ok(etag, 'catalog carries an ETag')
+    assert.match(first.headers.get('vary') ?? '', /x-remix-target/i)
+    await first.text()
+
+    let second = await router.fetch(
+      new Request(new URL(routes.games.index.href(), origin), {
+        headers: {
+          'x-remix-frame': 'true',
+          'x-remix-target': 'catalog',
+          'if-none-match': etag,
+        },
+      }),
+    )
+    assert.equal(second.status, 304)
+    assert.equal(await second.text(), '')
+  })
+
+  it('home shell streams before catalog data resolves, forms work without JS', async () => {
+    let resolveCards!: (value: Card[]) => void
+    let pending = new Promise<Card[]>((resolve) => {
+      resolveCards = resolve
+    })
+    let response = await testRouter(() => pending).fetch(
+      new Request(new URL(routes.home.href(), origin)),
+    )
+    assert.equal(response.status, 200)
+    assert.ok(response.body)
+    let reader = response.body.getReader()
+    let decoder = new TextDecoder()
+    let first = ''
+    while (!first.includes('遊戲載入中')) {
+      let chunk = await reader.read()
+      assert.equal(chunk.done, false, 'stream stays open while catalog loads')
+      first += decoder.decode(chunk.value, { stream: true })
+    }
+    assert.match(first, /一句話做遊戲/)
+    assert.match(first, /<form[^>]+action="\/sentence"[^>]+method="post"/)
+    assert.doesNotMatch(first, /貓城/)
+
+    resolveCards(cards)
+    let rest = first
+    for (;;) {
+      let chunk = await reader.read()
+      if (chunk.done) break
+      rest += decoder.decode(chunk.value, { stream: true })
+    }
+    assert.match(rest, /貓城/)
+    assert.match(rest, /href="\/games\/category\/game"/)
   })
 })

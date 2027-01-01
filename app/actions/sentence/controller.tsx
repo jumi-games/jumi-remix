@@ -1,4 +1,5 @@
 import * as s from 'remix/data-schema'
+import { getCspNonce } from 'remix/middleware/csp'
 import { formData } from 'remix/middleware/form-data'
 import { redirect } from 'remix/response/redirect'
 import { createController } from 'remix/router'
@@ -18,7 +19,7 @@ export default createController(routes.sentence, {
     // the form itself lives on the home page, so render that page.
     index(context) {
       let lang: Lang = context.url.searchParams.get('lang') === 'en' ? 'en' : 'zh'
-      return renderHome(context, lang)
+      return renderHome(context, getCspNonce(context), lang)
     },
     action: {
       // Only this action parses a body, so formData() hangs here
@@ -31,7 +32,7 @@ export default createController(routes.sentence, {
           // preserve the submitted value; redirecting would lose both.
           let raw = context.formData.get('prompt')
           let lang: Lang = context.formData.get('lang') === 'en' ? 'en' : 'zh'
-          return renderHome(context, lang, {
+          return renderHome(context, getCspNonce(context), lang, {
             sentenceValue: typeof raw === 'string' ? raw : '',
             sentenceError:
               lang === 'en'

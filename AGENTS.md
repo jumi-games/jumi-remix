@@ -32,11 +32,18 @@ npm run typecheck
   via `depsKey`; controllers never import the asset manifest.
 - `app/entry.browser.ts` — `run({ loadModule })` hydrates islands.
 - `app/assets.ts` — Pitlane asset resolver; server-side only.
-- `app/routes.ts` — URL contract (`form()` for POST endpoints).
-- `app/actions/controller.tsx` — root controller; frame requests
-  check `x-remix-target` and return only the region. Route branches
-  own directories (`app/actions/sentence/` + its schema); only that
-  action carries `formData()` middleware.
+- `app/routes.ts` — URL contract; nested `route(prefix, …)` branches
+  for games/leaderboard, `form()` for the sentence POST. Build URLs
+  with typed `href()` only.
+- `app/actions/controller.tsx` — root controller, root leaves only;
+  home shell never awaits the catalog (featured/catalog are streamed
+  Frames). Route branches own directories and loaders:
+  `app/actions/games/` (index/featured/category, catalog loader,
+  ETag/Vary), `app/actions/leaderboard/` (index/board),
+  `app/actions/sentence/` (+ schema; only that action carries
+  `formData()` middleware). `app/page-shell.tsx` is the shared
+  render/cache/ETag helper; its PageContext is structural because
+  action middleware adds entries the exact AppContext tuple rejects.
 - `app/ui/` — Document (ImportMap first, preloads, entry script),
   pages, and `clientEntry()` islands. Islands must be top-level
   `export let Name = clientEntry(import.meta.url, function Name(...))`
